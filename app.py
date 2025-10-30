@@ -1,7 +1,7 @@
 from flask import Flask, request, jsonify
 from flask_cors import CORS
 import os
-from google import genai
+import google.generativeai as genai
 from dotenv import load_dotenv
 import pdfplumber
 import docx2txt
@@ -17,11 +17,11 @@ CORS(app)  # Enable CORS for Node.js backend
 
 # Verify API key is loaded
 GEMINI_API_KEY = os.getenv('GEMINI_API_KEY')
-client = genai.Client(api_key=GEMINI_API_KEY)
+genai.configure(api_key=GEMINI_API_KEY)
 if not GEMINI_API_KEY:
     raise ValueError("GEMINI_API_KEY not found in environment variables!")
 
-ALLOWED_EXTENSIONS = {'pdf', 'docx', 'doc'}
+ALLOWED_EXTENSIONS = {'pdf', 'docx', 'doc', 'txt'}
 MAX_FILE_SIZE = 5 * 1024 * 1024  # 5MB
 
 def allowed_file(filename):
@@ -54,6 +54,9 @@ def extract_resume_text(file_path):
         return extract_text_from_pdf(file_path)
     elif ext in ['docx', 'doc']:
         return extract_text_from_docx(file_path)
+    elif ext == 'txt':
+        with open(file_path, 'r') as f:
+            return f.read()
     else:
         raise Exception("Unsupported file format")
 
@@ -102,16 +105,9 @@ Provide your analysis in **strict JSON format only** (no markdown, no extra text
 Return ONLY valid JSON, nothing else."""
 
     try:
-        response = client.models.generate_content(
-            model="gemini-2.5-flash",
-            contents =prompt
-        )
+        model = genai.GenerativeModel('gemini-1.0-pro')
+        response = model.generate_content(prompt)
         result_text = response.text.strip()
-        
-        # Clean potential markdown code blocks
-        result_text = result_text[8:-4]
-        
-        result_text = result_text.strip()
         
         # Parse JSON
         analysis = json.loads(result_text)
@@ -253,4 +249,4 @@ def internal_error(error):
 
 if __name__ == '__main__':
     port = int(os.getenv('PORT', 5000))
-    app.run(host='0.0.0.0', port=port, debug=False)
+    app.run(host='0.0.0.0', port=port, debug=True)
