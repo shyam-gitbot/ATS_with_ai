@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ATS Checker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        .loader {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #3498db;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 2s linear infinite;
+        }
+    </style>
+</head>
+<body class="bg-gray-100">
+    <div class="container mx-auto p-4">
+        <h1 class="text-3xl font-bold text-center mb-6">ATS Checker</h1>
+        <form id="ats-form" class="bg-white p-6 rounded-lg shadow-md">
+            <div class="mb-4">
+                <label for="name" class="block text-gray-700 font-bold mb-2">Name</label>
+                <input type="text" id="name" name="name" class="w-full px-3 py-2 border rounded-lg" required>
+            </div>
+            <div class="mb-4">
+                <label for="jobDescription" class="block text-gray-700 font-bold mb-2">Job Description</label>
+                <textarea id="jobDescription" name="jobDescription" rows="6" class="w-full px-3 py-2 border rounded-lg" required></textarea>
+            </div>
+            <div class="mb-4">
+                <label for="industry" class="block text-gray-700 font-bold mb-2">Industry</label>
+                <input type="text" id="industry" name="industry" class="w-full px-3 py-2 border rounded-lg" required>
+            </div>
+            <div class="mb-4">
+                <label for="role" class="block text-gray-700 font-bold mb-2">Role</label>
+                <input type="text" id="role" name="role" class="w-full px-3 py-2 border rounded-lg">
+            </div>
+            <div class="mb-4">
+                <label for="resume" class="block text-gray-700 font-bold mb-2">Resume</label>
+                <input type="file" id="resume" name="resume" class="w-full" accept=".pdf,.doc,.docx" required>
+            </div>
+            <button type="submit" class="w-full bg-blue-500 text-white font-bold py-2 px-4 rounded-lg hover:bg-blue-700">Check Score</button>
+        </form>
+        <div id="results" class="hidden mt-6 bg-white p-6 rounded-lg shadow-md">
+            <h2 class="text-2xl font-bold mb-4">Results</h2>
+            <div id="loader" class="loader mx-auto"></div>
+            <div id="score" class="text-5xl font-bold text-center"></div>
+            <div id="summary" class="mt-4"></div>
+            <div id="feedback" class="mt-4">
+                <h3 class="font-bold">Feedback</h3>
+                <ul class="list-disc list-inside"></ul>
+            </div>
+            <div id="missing_keywords" class="mt-4">
+                <h3 class="font-bold">Missing Keywords</h3>
+                <div class="flex flex-wrap"></div>
+            </div>
+        </div>
+    </div>
+    <script>
+        document.getElementById('ats-form').addEventListener('submit', async function(e) {
+            e.preventDefault();
+
+            const form = e.target;
+            const formData = new FormData(form);
+            const resultsDiv = document.getElementById('results');
+            const loader = document.getElementById('loader');
+            const scoreDiv = document.getElementById('score');
+            const summaryDiv = document.getElementById('summary');
+            const feedbackUl = document.querySelector('#feedback ul');
+            const keywordsDiv = document.querySelector('#missing_keywords div');
+
+            resultsDiv.classList.remove('hidden');
+            loader.classList.remove('hidden');
+            scoreDiv.innerHTML = '';
+            summaryDiv.innerHTML = '';
+            feedbackUl.innerHTML = '';
+            keywordsDiv.innerHTML = '';
+
+            try {
+                const response = await fetch('http://127.0.0.1:5000/process_resume', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+
+                const result = await response.json();
+
+                if (result.success) {
+                    const data = result.data;
+                    scoreDiv.innerHTML = `${data.score}%`;
+                    summaryDiv.innerHTML = `<p>${data.summary}</p>`;
+                    data.feedback.forEach(item => {
+                        const li = document.createElement('li');
+                        li.textContent = item;
+                        feedbackUl.appendChild(li);
+                    });
+                    data.missing_keywords.forEach(keyword => {
+                        const span = document.createElement('span');
+                        span.className = 'bg-red-200 text-red-800 text-xs font-semibold mr-2 px-2.5 py-0.5 rounded';
+                        span.textContent = keyword;
+                        keywordsDiv.appendChild(span);
+                    });
+                } else {
+                    throw new Error(result.error);
+                }
+            } catch (error) {
+                summaryDiv.innerHTML = `<p class="text-red-500">${error.message}</p>`;
+            } finally {
+                loader.classList.add('hidden');
+            }
+        });
+    </script>
+</body>
+</html>
